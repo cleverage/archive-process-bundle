@@ -153,26 +153,34 @@ class UnzipTask extends AbstractConfigurableTask
     }
 
     /**
-     * @return array{file_path: string, destination: string, max_files: ?int, max_size: ?int}|null
+     * The options depend on the input: they are resolved on every execution, not on initialization.
      */
     #[\Override]
-    protected function getOptions(ProcessState $state): ?array
+    public function initialize(ProcessState $state): void
+    {
+    }
+
+    /**
+     * @return array{file_path: string, destination: string, max_files: ?int, max_size: ?int}
+     */
+    #[\Override]
+    protected function getOptions(ProcessState $state): array
     {
         // The options depend on the input: resolve them on every execution
-        if (\is_array($state->getInput())) {
+        $input = $state->getInput();
+        if (\is_array($input)) {
             foreach (['max_files', 'max_size'] as $limit) {
-                if (\array_key_exists($limit, $state->getInput())) {
+                if (\array_key_exists($limit, $input)) {
                     trigger_deprecation('cleverage/archive-process-bundle', '2.5', 'The "%s" key of the input of the "archive_unzip" task (UnzipTask) is deprecated: set the limits in the task options only, an input coming from the processed data must not disable them. It will be ignored in 3.0.', $limit);
                 }
             }
-            $resolver = new OptionsResolver();
-            $this->configureOptions($resolver);
-            /** @var array<string, mixed> $options */
-            $options = $resolver->resolve(array_merge($state->getContextualizedOptions() ?? [], $state->getInput()));
-            $this->options = $options;
         }
+        $resolver = new OptionsResolver();
+        $this->configureOptions($resolver);
+        /** @var array{file_path: string, destination: string, max_files: ?int, max_size: ?int} $options */
+        $options = $resolver->resolve(array_merge((array) $state->getContextualizedOptions(), \is_array($input) ? $input : []));
+        $this->options = $options;
 
-        // @phpstan-ignore return.type
-        return $this->options;
+        return $options;
     }
 }
