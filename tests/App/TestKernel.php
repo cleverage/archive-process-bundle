@@ -75,11 +75,11 @@ final class TestKernel extends Kernel
                         'tasks' => [
                             'zip' => [
                                 'task' => 'archive_zip',
-                                'options' => ['filename' => 'archive.zip', 'files' => [], 'files_base_path' => '/tmp'],
+                                'options' => ['file_path' => 'archive.zip', 'files' => [], 'base_path' => '/tmp'],
                             ],
                             'unzip' => [
                                 'task' => 'archive_unzip',
-                                'options' => ['filename' => 'archive.zip', 'destination' => '/tmp'],
+                                'options' => ['file_path' => 'archive.zip', 'destination' => '/tmp'],
                             ],
                         ],
                     ],

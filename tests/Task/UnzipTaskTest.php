@@ -48,7 +48,7 @@ class UnzipTaskTest extends TestCase
     public function testUnzip(): void
     {
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive1.zip',
+            'file_path' => $this->dir.'/archive1.zip',
             'destination' => $this->dir.'/destination',
         ]);
 
@@ -60,8 +60,8 @@ class UnzipTaskTest extends TestCase
     {
         [$task, $state] = $this->createTask([]);
 
-        $output1 = $this->execute($task, $state, ['filename' => $this->dir.'/archive1.zip', 'destination' => $this->dir.'/destination1']);
-        $output2 = $this->execute($task, $state, ['filename' => $this->dir.'/archive2.zip', 'destination' => $this->dir.'/destination2']);
+        $output1 = $this->execute($task, $state, ['file_path' => $this->dir.'/archive1.zip', 'destination' => $this->dir.'/destination1']);
+        $output2 = $this->execute($task, $state, ['file_path' => $this->dir.'/archive2.zip', 'destination' => $this->dir.'/destination2']);
 
         self::assertSame($this->dir.'/destination1', $output1);
         self::assertSame($this->dir.'/destination2', $output2);
@@ -74,7 +74,7 @@ class UnzipTaskTest extends TestCase
     {
         file_put_contents($this->dir.'/file.txt', 'not a directory');
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive1.zip',
+            'file_path' => $this->dir.'/archive1.zip',
             'destination' => $this->dir.'/file.txt',
         ]);
 
@@ -91,7 +91,7 @@ class UnzipTaskTest extends TestCase
     {
         file_put_contents($this->dir.'/file.txt', 'not a zip archive');
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/file.txt',
+            'file_path' => $this->dir.'/file.txt',
             'destination' => $this->dir.'/destination',
         ]);
 
@@ -118,7 +118,7 @@ class UnzipTaskTest extends TestCase
     public function testInputOverridesConfiguredOptions(): void
     {
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive1.zip',
+            'file_path' => $this->dir.'/archive1.zip',
             'destination' => $this->dir.'/configured',
         ]);
 
@@ -133,7 +133,7 @@ class UnzipTaskTest extends TestCase
         file_put_contents($this->dir.'/destination/file1.txt', 'old content');
         file_put_contents($this->dir.'/destination/other.txt', 'other content');
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive1.zip',
+            'file_path' => $this->dir.'/archive1.zip',
             'destination' => $this->dir.'/destination',
         ]);
 
@@ -146,7 +146,7 @@ class UnzipTaskTest extends TestCase
     public function testMissingFile(): void
     {
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/missing.zip',
+            'file_path' => $this->dir.'/missing.zip',
             'destination' => $this->dir.'/destination',
         ]);
 
@@ -166,7 +166,7 @@ class UnzipTaskTest extends TestCase
             self::markTestSkipped('Files are always readable by root');
         }
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive1.zip',
+            'file_path' => $this->dir.'/archive1.zip',
             'destination' => $this->dir.'/destination',
         ]);
 
@@ -184,13 +184,13 @@ class UnzipTaskTest extends TestCase
         [$task, $state] = $this->createTask([]);
 
         $this->expectException(MissingOptionsException::class);
-        $this->execute($task, $state, ['filename' => $this->dir.'/archive1.zip']);
+        $this->execute($task, $state, ['file_path' => $this->dir.'/archive1.zip']);
     }
 
     public function testUndefinedOptionInInput(): void
     {
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive1.zip',
+            'file_path' => $this->dir.'/archive1.zip',
             'destination' => $this->dir.'/destination',
         ]);
 
@@ -198,9 +198,30 @@ class UnzipTaskTest extends TestCase
         $this->execute($task, $state, ['unknown' => 'value']);
     }
 
+    /**
+     * The former name of the option (before v3.0) is rejected, in the options and in the input.
+     */
+    public function testFormerFilenameOptionIsRejected(): void
+    {
+        [$task, $state] = $this->createTask(['filename' => $this->dir.'/archive1.zip', 'destination' => $this->dir.'/destination']);
+
+        $this->expectException(UndefinedOptionsException::class);
+        $this->expectExceptionMessage('The option "filename" does not exist.');
+        $this->execute($task, $state, ['destination' => $this->dir.'/destination']);
+    }
+
+    public function testFormerFilenameKeyInInputIsRejected(): void
+    {
+        [$task, $state] = $this->createTask(['destination' => $this->dir.'/destination']);
+
+        $this->expectException(UndefinedOptionsException::class);
+        $this->expectExceptionMessage('The option "filename" does not exist.');
+        $this->execute($task, $state, ['filename' => $this->dir.'/archive1.zip']);
+    }
+
     public function testInvalidOptionType(): void
     {
-        [$task, $state] = $this->createTask(['filename' => $this->dir.'/archive1.zip']);
+        [$task, $state] = $this->createTask(['file_path' => $this->dir.'/archive1.zip']);
 
         $this->expectException(InvalidOptionsException::class);
         $this->execute($task, $state, ['destination' => ['not', 'a', 'string']]);
@@ -237,7 +258,7 @@ class UnzipTaskTest extends TestCase
     public function testMaxFilesIsChecked(): void
     {
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive1.zip',
+            'file_path' => $this->dir.'/archive1.zip',
             'destination' => $this->dir.'/destination',
             'max_files' => 0,
         ]);
@@ -255,7 +276,7 @@ class UnzipTaskTest extends TestCase
     {
         // "content of file1.txt": 20 bytes
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive1.zip',
+            'file_path' => $this->dir.'/archive1.zip',
             'destination' => $this->dir.'/destination',
             'max_size' => 19,
         ]);
@@ -272,7 +293,7 @@ class UnzipTaskTest extends TestCase
     public function testArchiveWithinTheLimitsIsExtracted(): void
     {
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive1.zip',
+            'file_path' => $this->dir.'/archive1.zip',
             'destination' => $this->dir.'/destination',
             'max_files' => 1,
             'max_size' => 20,
@@ -287,7 +308,7 @@ class UnzipTaskTest extends TestCase
         // 100 000 bytes declared as 10 bytes in the archive
         $this->createForgedArchive($this->dir.'/forged.zip', 100000, 10);
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/forged.zip',
+            'file_path' => $this->dir.'/forged.zip',
             'destination' => $this->dir.'/destination',
             'max_size' => 1000,
         ]);
@@ -309,7 +330,7 @@ class UnzipTaskTest extends TestCase
         $zip->addFromString('file3.txt', 'content of file3.txt');
         $zip->close();
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive1.zip',
+            'file_path' => $this->dir.'/archive1.zip',
             'destination' => $this->dir.'/destination',
             'max_size' => 39,
         ]);
@@ -323,7 +344,7 @@ class UnzipTaskTest extends TestCase
     public function testLimitsInTheInputAreDeprecated(): void
     {
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive1.zip',
+            'file_path' => $this->dir.'/archive1.zip',
             'destination' => $this->dir.'/destination',
             'max_size' => 19,
         ]);

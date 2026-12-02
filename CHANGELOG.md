@@ -1,6 +1,9 @@
 Latest
 ------
 
+### BC breaks
+* [#83](https://github.com/cleverage/archive-process-bundle/issues/83) `archive_zip`, `archive_unzip`: the `filename` option is renamed `file_path` and the `files_base_path` option of `archive_zip` is renamed `base_path`, as in the core tasks (cleverage/process-bundle#505), without deprecation in 2.x; the former names are rejected in the options and in the input array (see `UPGRADE.md`). Update documentation and tests.
+
 v2.6
 ------
 
