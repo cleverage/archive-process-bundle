@@ -35,29 +35,29 @@ class UnzipTask extends AbstractConfigurableTask
             throw new UnexpectedValueException(\sprintf('UnzipTask expects an array or null input, %s given', get_debug_type($state->getInput())));
         }
         /**
-         * @var array{filename: string, destination: string, max_files: ?int, max_size: ?int} $options
+         * @var array{file_path: string, destination: string, max_files: ?int, max_size: ?int} $options
          */
         $options = $this->getOptions($state);
-        $filename = $options['filename'];
+        $filePath = $options['file_path'];
 
-        if (!file_exists($filename)) {
-            throw new UnexpectedValueException("File does not exists: '{$filename}'");
+        if (!file_exists($filePath)) {
+            throw new UnexpectedValueException("File does not exists: '{$filePath}'");
         }
 
-        if (!is_readable($filename)) {
-            throw new UnexpectedValueException("File is not readable: '{$filename}'");
+        if (!is_readable($filePath)) {
+            throw new UnexpectedValueException("File is not readable: '{$filePath}'");
         }
 
         $dest = $options['destination'];
 
         $zipArchive = new \ZipArchive();
-        $res = $zipArchive->open($filename);
+        $res = $zipArchive->open($filePath);
         if (true !== $res) {
-            throw new RuntimeException("Unable to open file {$filename} with code {$res}");
+            throw new RuntimeException("Unable to open file {$filePath} with code {$res}");
         }
 
         try {
-            $this->checkLimits($zipArchive, $filename, $options['max_files'], $options['max_size']);
+            $this->checkLimits($zipArchive, $filePath, $options['max_files'], $options['max_size']);
         } catch (RuntimeException $e) {
             $zipArchive->close();
 
@@ -70,7 +70,7 @@ class UnzipTask extends AbstractConfigurableTask
         $error = error_get_last()['message'] ?? $zipArchive->getStatusString();
         $zipArchive->close();
         if (!$extracted) {
-            throw new RuntimeException("Unable to extract file {$filename} to {$dest}: {$error}");
+            throw new RuntimeException("Unable to extract file {$filePath} to {$dest}: {$error}");
         }
 
         $state->setOutput($dest);
@@ -81,10 +81,10 @@ class UnzipTask extends AbstractConfigurableTask
      * entries and the uncompressed sizes declared in the central directory are checked first, then the bytes actually
      * decompressed from each entry are counted: the declared sizes are controlled by the author of the archive.
      */
-    protected function checkLimits(\ZipArchive $zipArchive, string $filename, ?int $maxFiles, ?int $maxSize): void
+    protected function checkLimits(\ZipArchive $zipArchive, string $filePath, ?int $maxFiles, ?int $maxSize): void
     {
         if (null !== $maxFiles && $zipArchive->numFiles > $maxFiles) {
-            throw new RuntimeException("Unable to extract file {$filename}: it contains {$zipArchive->numFiles} entries, more than the max_files option ({$maxFiles})");
+            throw new RuntimeException("Unable to extract file {$filePath}: it contains {$zipArchive->numFiles} entries, more than the max_files option ({$maxFiles})");
         }
         if (null === $maxSize) {
             return;
@@ -93,38 +93,38 @@ class UnzipTask extends AbstractConfigurableTask
         for ($index = 0; $index < $zipArchive->numFiles; ++$index) {
             $stat = $zipArchive->statIndex($index);
             if (false === $stat) {
-                throw new RuntimeException("Unable to extract file {$filename}: the entry {$index} cannot be read");
+                throw new RuntimeException("Unable to extract file {$filePath}: the entry {$index} cannot be read");
             }
             $size += $stat['size'];
             if ($size > $maxSize) {
-                throw $this->createMaxSizeException($filename, $maxSize);
+                throw $this->createMaxSizeException($filePath, $maxSize);
             }
         }
         $size = 0;
         for ($index = 0; $index < $zipArchive->numFiles; ++$index) {
-            $size += $this->countEntryBytes($zipArchive, $filename, $index, $maxSize, $maxSize - $size);
+            $size += $this->countEntryBytes($zipArchive, $filePath, $index, $maxSize, $maxSize - $size);
         }
     }
 
     /**
      * Decompresses the entry without writing it, up to the remaining size: more bytes exceed the max_size option.
      */
-    private function countEntryBytes(\ZipArchive $zipArchive, string $filename, int $index, int $maxSize, int $remainingSize): int
+    private function countEntryBytes(\ZipArchive $zipArchive, string $filePath, int $index, int $maxSize, int $remainingSize): int
     {
         $stream = $zipArchive->getStreamIndex($index);
         if (false === $stream) {
-            throw new RuntimeException("Unable to extract file {$filename}: the entry {$index} cannot be read");
+            throw new RuntimeException("Unable to extract file {$filePath}: the entry {$index} cannot be read");
         }
         $size = 0;
         try {
             while (!feof($stream)) {
                 $chunk = fread($stream, 65536);
                 if (false === $chunk) {
-                    throw new RuntimeException("Unable to extract file {$filename}: the entry {$index} cannot be read");
+                    throw new RuntimeException("Unable to extract file {$filePath}: the entry {$index} cannot be read");
                 }
                 $size += \strlen($chunk);
                 if ($size > $remainingSize) {
-                    throw $this->createMaxSizeException($filename, $maxSize);
+                    throw $this->createMaxSizeException($filePath, $maxSize);
                 }
             }
         } finally {
@@ -134,15 +134,15 @@ class UnzipTask extends AbstractConfigurableTask
         return $size;
     }
 
-    private function createMaxSizeException(string $filename, int $maxSize): RuntimeException
+    private function createMaxSizeException(string $filePath, int $maxSize): RuntimeException
     {
-        return new RuntimeException("Unable to extract file {$filename}: its uncompressed size is more than the max_size option ({$maxSize} bytes)");
+        return new RuntimeException("Unable to extract file {$filePath}: its uncompressed size is more than the max_size option ({$maxSize} bytes)");
     }
 
     protected function configureOptions(OptionsResolver $resolver): void
     {
-        $resolver->setRequired(['filename', 'destination']);
-        $resolver->setAllowedTypes('filename', ['string']);
+        $resolver->setRequired(['file_path', 'destination']);
+        $resolver->setAllowedTypes('file_path', ['string']);
         $resolver->setAllowedTypes('destination', ['string']);
         $resolver->setDefaults([
             'max_files' => null,
@@ -153,7 +153,7 @@ class UnzipTask extends AbstractConfigurableTask
     }
 
     /**
-     * @return array{filename: string, destination: string, max_files: ?int, max_size: ?int}|null
+     * @return array{file_path: string, destination: string, max_files: ?int, max_size: ?int}|null
      */
     #[\Override]
     protected function getOptions(ProcessState $state): ?array

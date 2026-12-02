@@ -1,6 +1,31 @@
 Upgrade Guide
 =============
 
+## v3.0
+
+### Renamed options
+
+The options of the archive tasks have the same names as in the core tasks (`csv_reader`, `input_csv_reader`...),
+without deprecation in 2.x:
+
+| Tasks                          | 2.x               | 3.0         |
+|--------------------------------|-------------------|-------------|
+| `archive_zip`, `archive_unzip` | `filename`        | `file_path` |
+| `archive_zip`                  | `files_base_path` | `base_path` |
+
+The options of these tasks are also read from the keys of their input array: rename the keys built by the process too
+(`wrapper_key: filename` of a `wrapper` transformer, `mapping` targets, `constant_output` or
+`constant_iterable_output` values). A former name throws, when the first item reaches the task,
+`The option "filename" does not exist. Defined options are: …`; with `error_strategy: skip`, the items are skipped and
+no archive is written. Find them in the processes:
+
+```bash
+grep -rnE '\b(filename|files_base_path)\b' config/
+```
+
+and check the occurrences used by the archive tasks only: `filename` may also be the name of a task or an option of
+another bundle. A class extending `ZipTask` or `UnzipTask` reads `$options['file_path']` and `$options['base_path']`.
+
 ## v2.5
 
 ### `archive_unzip` limits in the input

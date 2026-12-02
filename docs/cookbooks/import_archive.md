@@ -28,7 +28,7 @@ clever_age_process:
                     options:
                         transformers:
                             wrapper:
-                                wrapper_key: filename # '/path/to/archive.zip' => { filename: '/path/to/archive.zip' }
+                                wrapper_key: file_path # '/path/to/archive.zip' => { file_path: '/path/to/archive.zip' }
                     outputs: [unzip]
 
                 unzip:
@@ -64,7 +64,7 @@ How it works:
 - The process input is the path of the archive (`--input` option, or the uploaded file when launched from the UI with
   a `FileType` input field). As the [UnzipTask](../reference/tasks/unzip_task.md) only accepts an array input, the
   [TransformerTask](https://github.com/cleverage/process-bundle/blob/main/docs/reference/tasks/transformer_task.md)
-  wraps it under the `filename` key with the
+  wraps it under the `file_path` key with the
   [wrapper](https://github.com/cleverage/process-bundle/blob/main/docs/reference/transformers/wrapper_transformer.md)
   transformer.
 - The [UnzipTask](../reference/tasks/unzip_task.md) merges this input with its options (`destination`), extracts the
