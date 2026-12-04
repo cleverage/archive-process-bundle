@@ -5,7 +5,7 @@ Latest
 * [#83](https://github.com/cleverage/archive-process-bundle/issues/83) `archive_zip`, `archive_unzip`: the `filename` option is renamed `file_path` and the `files_base_path` option of `archive_zip` is renamed `base_path`, as in the core tasks (cleverage/process-bundle#505), without deprecation in 2.x; the former names are rejected in the options and in the input array (see `UPGRADE.md`). Update documentation and tests.
 
 ### Changes
-* [#85](https://github.com/cleverage/archive-process-bundle/issues/85) ZipTask and UnzipTask: `getOptions()` returns an `array` (it was `?array`) and always resolves the options; they are still resolved on every execution only (they depend on the input), `initialize()` no longer calls it. Compatible with cleverage/process-bundle v6.0, where `AbstractConfigurableTask::getOptions()` returns an `array`: allow `cleverage/process-bundle` `^6.0` (cleverage/process-bundle#143).
+* [#85](https://github.com/cleverage/archive-process-bundle/issues/85) ZipTask and UnzipTask: `getOptions()` returns an `array` (it was `?array`) and always resolves the options; they are still resolved on every execution only (they depend on the input), `initialize()` no longer calls it. Compatible with cleverage/process-bundle v6.0, where `AbstractConfigurableTask::getOptions()` returns an `array`: require `cleverage/process-bundle` `^6.0` (cleverage/process-bundle#143).
 
 v2.6
 ------

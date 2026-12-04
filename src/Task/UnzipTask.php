@@ -178,7 +178,7 @@ class UnzipTask extends AbstractConfigurableTask
         $resolver = new OptionsResolver();
         $this->configureOptions($resolver);
         /** @var array{file_path: string, destination: string, max_files: ?int, max_size: ?int} $options */
-        $options = $resolver->resolve(array_merge((array) $state->getContextualizedOptions(), \is_array($input) ? $input : []));
+        $options = $resolver->resolve(array_merge($state->getContextualizedOptions(), \is_array($input) ? $input : []));
         $this->options = $options;
 
         return $options;

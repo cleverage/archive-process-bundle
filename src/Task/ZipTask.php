@@ -171,7 +171,7 @@ class ZipTask extends AbstractConfigurableTask
         $resolver = new OptionsResolver();
         $this->configureOptions($resolver);
         /** @var array{file_path: string, files: array<string>|string, base_path: string} $options */
-        $options = $resolver->resolve(array_merge((array) $state->getContextualizedOptions(), \is_array($input) ? $input : []));
+        $options = $resolver->resolve(array_merge($state->getContextualizedOptions(), \is_array($input) ? $input : []));
         $this->options = $options;
 
         return $options;
