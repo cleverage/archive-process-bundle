@@ -8,6 +8,7 @@ Latest
 ### Changes
 * [#85](https://github.com/cleverage/archive-process-bundle/issues/85) ZipTask and UnzipTask: `getOptions()` returns an `array` (it was `?array`) and always resolves the options; they are still resolved on every execution only (they depend on the input), `initialize()` no longer calls it. Compatible with cleverage/process-bundle v6.0, where `AbstractConfigurableTask::getOptions()` returns an `array`: require `cleverage/process-bundle` `^6.0` (cleverage/process-bundle#143).
 * [#79](https://github.com/cleverage/archive-process-bundle/issues/79) Tests on PHPUnit 12.5 and 13 (PHPUnit 10 and 11 dropped), with the lowest dependencies on PHP 8.3 and 8.5.
+* [#87](https://github.com/cleverage/archive-process-bundle/issues/87) Support PHP 8.6: tests on PHP 8.6 (lowest dependencies, highest with Symfony 7.4 and 8.x), PHPStan and Rector on PHP 8.6, `symfony/polyfill-php86` is required so that the PHP 8.6 functions can be used on PHP 8.3 to 8.5.
 
 v2.6
 ------
