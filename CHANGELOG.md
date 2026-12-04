@@ -3,6 +3,11 @@ Latest
 
 ### BC breaks
 * [#83](https://github.com/cleverage/archive-process-bundle/issues/83) `archive_zip`, `archive_unzip`: the `filename` option is renamed `file_path` and the `files_base_path` option of `archive_zip` is renamed `base_path`, as in the core tasks (cleverage/process-bundle#505), without deprecation in 2.x; the former names are rejected in the options and in the input array (see `UPGRADE.md`). Update documentation and tests.
+* [#79](https://github.com/cleverage/archive-process-bundle/issues/79) Drop the support of PHP 8.2 and Symfony 6.4: PHP 8.3 or later, Symfony 7.4 or 8.x and `cleverage/process-bundle` 6 are required, `symfony/polyfill-php83` is no longer required (see `UPGRADE.md`). Update documentation.
+
+### Changes
+* [#85](https://github.com/cleverage/archive-process-bundle/issues/85) ZipTask and UnzipTask: `getOptions()` returns an `array` (it was `?array`) and always resolves the options; they are still resolved on every execution only (they depend on the input), `initialize()` no longer calls it. Compatible with cleverage/process-bundle v6.0, where `AbstractConfigurableTask::getOptions()` returns an `array`: require `cleverage/process-bundle` `^6.0` (cleverage/process-bundle#143).
+* [#79](https://github.com/cleverage/archive-process-bundle/issues/79) Tests on PHPUnit 12.5 and 13 (PHPUnit 10 and 11 dropped), with the lowest dependencies on PHP 8.3 and 8.5.
 
 v2.6
 ------

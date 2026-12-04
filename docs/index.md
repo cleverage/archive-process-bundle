@@ -6,7 +6,9 @@ This bundle provides tasks to create and extract zip archives in
 
 ## Prerequisite
 
-CleverAge/ProcessBundle must be [installed](https://github.com/cleverage/process-bundle/blob/main/docs/01-quick_start.md#installation).
+PHP 8.3 or later and Symfony 7.4 or 8.x are required.
+
+CleverAge/ProcessBundle 6 must be [installed](https://github.com/cleverage/process-bundle/blob/main/docs/01-quick_start.md#installation).
 
 The PHP [zip extension](https://www.php.net/manual/en/book.zip.php) (`ext-zip`) is required.
 
@@ -30,8 +32,8 @@ CleverAge\ArchiveProcessBundle\CleverAgeArchiveProcessBundle::class => ['all' =>
 ## Configuration
 
 This bundle has no configuration: its tasks are registered as services (non-shared) and are used in your processes by
-their code, `archive_zip` and `archive_unzip` (e.g. `task: archive_zip`, requires `cleverage/process-bundle` 5.4 or
-later, see its [task definition](https://github.com/cleverage/process-bundle/blob/main/docs/reference/02-task_definition.md)).
+their code, `archive_zip` and `archive_unzip` (e.g. `task: archive_zip`, see the
+[task definition](https://github.com/cleverage/process-bundle/blob/main/docs/reference/02-task_definition.md)).
 Referencing them by their class name (`service: '@CleverAge\ArchiveProcessBundle\Task\ZipTask'`) is deprecated since
 `cleverage/process-bundle` 5.4.
 
