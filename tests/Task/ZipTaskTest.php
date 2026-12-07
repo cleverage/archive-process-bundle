@@ -208,32 +208,21 @@ class ZipTaskTest extends TestCase
     public function testExistingArchiveIsKeptWhenAFileCannotBeAdded(): void
     {
         $this->createExistingArchive();
+        // A file of a stream wrapper passes the checks but cannot be added: ZipArchive only reads local files
+        stream_wrapper_register('cleverage-archive-test', StatOnlyStreamWrapper::class);
         [$task, $state] = $this->createTask([
             'file_path' => $this->dir.'/archive.zip',
-            'files' => 'file1.txt',
-            'base_path' => $this->dir,
+            'files' => 'cleverage-archive-test://file1.txt',
+            'base_path' => '',
         ]);
-        // The file is removed once checked: it cannot be added
-        // @phpstan-ignore class.extendsFinalByPhpDoc (the only way to remove the file between its check and its addition)
-        $task = new class($this->dir.'/file1.txt') extends ZipTask {
-            public function __construct(private readonly string $file)
-            {
-            }
-
-            protected function getFiles(array $options): array
-            {
-                $files = parent::getFiles($options);
-                unlink($this->file);
-
-                return $files;
-            }
-        };
 
         try {
             $this->execute($task, $state, null);
             self::fail('A \RuntimeException should have been thrown');
         } catch (\RuntimeException $e) {
-            self::assertSame("Unable to add file {$this->dir}/file1.txt to zip", $e->getMessage());
+            self::assertSame('Unable to add file cleverage-archive-test://file1.txt to zip', $e->getMessage());
+        } finally {
+            stream_wrapper_unregister('cleverage-archive-test');
         }
 
         self::assertSame(['old.txt'], $this->getEntries($this->dir.'/archive.zip'));

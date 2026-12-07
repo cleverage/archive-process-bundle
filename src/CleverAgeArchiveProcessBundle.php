@@ -17,10 +17,7 @@ use CleverAge\ArchiveProcessBundle\DependencyInjection\CleverAgeArchiveProcessEx
 use Symfony\Component\DependencyInjection\Extension\ExtensionInterface;
 use Symfony\Component\HttpKernel\Bundle\Bundle;
 
-/**
- * @final since 2.3
- */
-class CleverAgeArchiveProcessBundle extends Bundle
+final class CleverAgeArchiveProcessBundle extends Bundle
 {
     /**
      * The alias of the extension, "cleverage_archive_process", is not the one guessed from the bundle name.

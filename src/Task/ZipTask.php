@@ -21,10 +21,8 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
  * Zip files into a given file path.
- *
- * @final since 2.3
  */
-class ZipTask extends AbstractConfigurableTask
+final class ZipTask extends AbstractConfigurableTask
 {
     public function execute(ProcessState $state): void
     {

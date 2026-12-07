@@ -32,6 +32,41 @@ grep -rnE '\b(filename|files_base_path)\b' config/
 and check the occurrences used by the archive tasks only: `filename` may also be the name of a task or an option of
 another bundle. A class extending `ZipTask` or `UnzipTask` reads `$options['file_path']` and `$options['base_path']`.
 
+### Removal of the code deprecated in 2.x
+
+The deprecations of 2.x are removed: fix the `Since cleverage/archive-process-bundle 2.x` notices of your logs before
+upgrading.
+
+#### Configuration key
+
+A key under `cleverage_archive_process` is rejected (it was ignored with a deprecation since 2.3): `cache:clear` fails
+with `Unrecognized option "foo" under "cleverage_archive_process"`. The bundle has no configuration: remove the key
+(`cleverage_archive_process: ~` is still accepted).
+
+#### Tasks and service container
+
+The tasks are private services and their former ids are removed (deprecated aliases since 2.3):
+
+| Removed service id                     | Class       | Code            |
+|----------------------------------------|-------------|-----------------|
+| `cleverage_archive_process.task.zip`   | `ZipTask`   | `archive_zip`   |
+| `cleverage_archive_process.task.unzip` | `UnzipTask` | `archive_unzip` |
+
+Reference them by their code in the processes (`task: archive_zip`). `$container->get(ZipTask::class)` fails: use
+dependency injection, or in a functional test the test container (`static::getContainer()->get()`).
+
+#### `archive_unzip` limits in the input
+
+`max_files` and `max_size` given by the input of `archive_unzip` are ignored (deprecated since 2.5): only the limits of
+the task options apply, and the input can no longer disable or raise them. A limit set only in the input is dropped:
+without the option, the archive is extracted without limit. Set them in the task options.
+
+#### Final classes
+
+`ZipTask`, `UnzipTask` and `CleverAgeArchiveProcessBundle` are `final` (`@final since 2.3`): a class extending one of
+them fails with `Class ... cannot extend final class ...`, and PHPUnit can no longer create a mock or a stub of them.
+Write your own task (extending `AbstractConfigurableTask`) instead, and build the real tasks in your tests.
+
 ## v2.5
 
 ### `archive_unzip` limits in the input

@@ -21,10 +21,8 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
  * Unzip a file, requires the destination path in options.
- *
- * @final since 2.3
  */
-class UnzipTask extends AbstractConfigurableTask
+final class UnzipTask extends AbstractConfigurableTask
 {
     public function execute(ProcessState $state): void
     {
@@ -169,11 +167,8 @@ class UnzipTask extends AbstractConfigurableTask
         // The options depend on the input: resolve them on every execution
         $input = $state->getInput();
         if (\is_array($input)) {
-            foreach (['max_files', 'max_size'] as $limit) {
-                if (\array_key_exists($limit, $input)) {
-                    trigger_deprecation('cleverage/archive-process-bundle', '2.5', 'The "%s" key of the input of the "archive_unzip" task (UnzipTask) is deprecated: set the limits in the task options only, an input coming from the processed data must not disable them. It will be ignored in 3.0.', $limit);
-                }
-            }
+            // The limits are only set by the task options: an input coming from the processed data must not disable them
+            unset($input['max_files'], $input['max_size']);
         }
         $resolver = new OptionsResolver();
         $this->configureOptions($resolver);
