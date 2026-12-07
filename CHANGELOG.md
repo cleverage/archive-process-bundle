@@ -11,6 +11,7 @@ Latest
 * [#79](https://github.com/cleverage/archive-process-bundle/issues/79) Tests on PHPUnit 12.5 and 13 (PHPUnit 10 and 11 dropped), with the lowest dependencies on PHP 8.3 and 8.5.
 * [#87](https://github.com/cleverage/archive-process-bundle/issues/87) Support PHP 8.6: tests on PHP 8.6 (lowest dependencies, highest with Symfony 7.4 and 8.x), PHPStan and Rector on PHP 8.6, `symfony/polyfill-php86` is required so that the PHP 8.6 functions can be used on PHP 8.3 to 8.5.
 * [#80](https://github.com/cleverage/archive-process-bundle/issues/80) Documentation: the root of the configuration of `cleverage/process-bundle` 6 is `cleverage_process` (cleverage/process-bundle#111), in the documentation and the bug report template.
+* [#81](https://github.com/cleverage/archive-process-bundle/issues/81) `CleverAgeArchiveProcessBundle` extends `AbstractBundle`: the configuration tree (`configure()`, empty) and the loading of the services (`loadExtension()`) move from the internal `Configuration` and `CleverAgeArchiveProcessExtension` classes, removed, to the bundle, and the service definitions are written in PHP (`config/services/*.php`, analysed by PHPStan, Rector and PHP-CS-Fixer) instead of YAML (cleverage/process-bundle#277). Same configuration root (`cleverage_archive_process`), same service ids and definitions. Update tests.
 
 v2.6
 ------
