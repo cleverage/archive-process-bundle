@@ -2,6 +2,7 @@ Latest
 ------
 
 ### BC breaks
+* [#57](https://github.com/cleverage/archive-process-bundle/issues/57) Remove the code deprecated in 2.x: the tasks are private services and their `cleverage_archive_process.task.*` aliases are removed, a key under `cleverage_archive_process` is rejected, `max_files` and `max_size` given by the input of `archive_unzip` are ignored, and `ZipTask`, `UnzipTask` and `CleverAgeArchiveProcessBundle` are `final` (see `UPGRADE.md`). Update documentation and tests.
 * [#83](https://github.com/cleverage/archive-process-bundle/issues/83) `archive_zip`, `archive_unzip`: the `filename` option is renamed `file_path` and the `files_base_path` option of `archive_zip` is renamed `base_path`, as in the core tasks (cleverage/process-bundle#505), without deprecation in 2.x; the former names are rejected in the options and in the input array (see `UPGRADE.md`). Update documentation and tests.
 * [#79](https://github.com/cleverage/archive-process-bundle/issues/79) Drop the support of PHP 8.2 and Symfony 6.4: PHP 8.3 or later, Symfony 7.4 or 8.x and `cleverage/process-bundle` 6 are required, `symfony/polyfill-php83` is no longer required (see `UPGRADE.md`). Update documentation.
 

@@ -341,7 +341,7 @@ class UnzipTaskTest extends TestCase
         $this->execute($task, $state, null);
     }
 
-    public function testLimitsInTheInputAreDeprecated(): void
+    public function testLimitsInTheInputAreIgnored(): void
     {
         [$task, $state] = $this->createTask([
             'file_path' => $this->dir.'/archive1.zip',
@@ -349,23 +349,25 @@ class UnzipTaskTest extends TestCase
             'max_size' => 19,
         ]);
 
-        $deprecations = [];
-        set_error_handler(static function (int $errno, string $errstr) use (&$deprecations): bool {
-            $deprecations[] = $errstr;
+        // The input cannot disable the limits of the task options
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('its uncompressed size is more than the max_size option (19 bytes)');
 
-            return true;
-        }, \E_USER_DEPRECATED);
-        try {
-            // Still applied until 3.0
-            self::assertSame($this->dir.'/destination', $this->execute($task, $state, ['max_size' => null, 'max_files' => 1]));
-        } finally {
-            restore_error_handler();
-        }
+        $this->execute($task, $state, ['max_size' => null]);
+    }
 
-        self::assertSame([
-            'Since cleverage/archive-process-bundle 2.5: The "max_files" key of the input of the "archive_unzip" task (UnzipTask) is deprecated: set the limits in the task options only, an input coming from the processed data must not disable them. It will be ignored in 3.0.',
-            'Since cleverage/archive-process-bundle 2.5: The "max_size" key of the input of the "archive_unzip" task (UnzipTask) is deprecated: set the limits in the task options only, an input coming from the processed data must not disable them. It will be ignored in 3.0.',
-        ], $deprecations);
+    public function testLimitsInTheInputDoNotRaiseTheLimitsOfTheOptions(): void
+    {
+        [$task, $state] = $this->createTask([
+            'file_path' => $this->dir.'/archive1.zip',
+            'destination' => $this->dir.'/destination',
+            'max_files' => 0,
+        ]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('more than the max_files option (0)');
+
+        $this->execute($task, $state, ['max_files' => 100]);
     }
 
     /**

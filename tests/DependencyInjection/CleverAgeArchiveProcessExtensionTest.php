@@ -20,6 +20,7 @@ use CleverAge\ArchiveProcessBundle\Task\ZipTask;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Yaml\Yaml;
 
@@ -61,19 +62,19 @@ class CleverAgeArchiveProcessExtensionTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{class-string, string, string}>
+     * @return iterable<string, array{class-string, string}>
      */
     public static function provideTasks(): iterable
     {
-        yield 'zip' => [ZipTask::class, 'archive_zip', 'cleverage_archive_process.task.zip'];
-        yield 'unzip' => [UnzipTask::class, 'archive_unzip', 'cleverage_archive_process.task.unzip'];
+        yield 'zip' => [ZipTask::class, 'archive_zip'];
+        yield 'unzip' => [UnzipTask::class, 'archive_unzip'];
     }
 
     /**
      * @param class-string $class
      */
     #[DataProvider('provideTasks')]
-    public function testTaskIsRegistered(string $class, string $code, string $deprecatedId): void
+    public function testTaskIsRegistered(string $class, string $code): void
     {
         $container = new ContainerBuilder();
         (new CleverAgeArchiveProcessExtension())->load([], $container);
@@ -84,19 +85,9 @@ class CleverAgeArchiveProcessExtensionTest extends TestCase
         self::assertFalse($definition->isShared());
         // Referenced by its code in the process configurations (task: <code>)
         self::assertSame([['code' => $code]], $definition->getTag('cleverage.task'));
-        // Public for the direct access from the service container, deprecated
-        self::assertTrue($definition->isPublic());
-        self::assertSame([['package' => 'cleverage/archive-process-bundle', 'version' => '2.3']], $definition->getTag('container.private'));
-
-        // Former id, deprecated
-        $alias = $container->getAlias($deprecatedId);
-        self::assertSame($class, (string) $alias);
-        self::assertFalse($alias->isPublic());
-        self::assertTrue($alias->isDeprecated());
-        self::assertSame(
-            ['package' => 'cleverage/archive-process-bundle', 'version' => '2.3', 'message' => 'The "'.$deprecatedId.'" service alias is deprecated, use the "'.$code.'" task code or the class name of the task instead. It will be removed in 3.0.'],
-            $alias->getDeprecation($deprecatedId)
-        );
+        // Private: fetched through the task registry only
+        self::assertFalse($definition->isPublic());
+        self::assertFalse($definition->hasTag('container.private'));
     }
 
     public function testEveryTaskIsTested(): void
@@ -117,30 +108,27 @@ class CleverAgeArchiveProcessExtensionTest extends TestCase
             self::assertStringStartsWith('archive_', $code);
         }
 
-        // Every former id is a deprecated alias
-        $aliases = array_filter(
+        // The former ids, removed in 3.0
+        self::assertSame([], array_filter(
             array_keys($container->getAliases()),
-            static fn (string $id): bool => str_starts_with($id, 'cleverage_archive_process.task.')
-        );
-        self::assertEqualsCanonicalizing(array_column(iterator_to_array(self::provideTasks()), 2), array_values($aliases));
+            static fn (string $id): bool => str_starts_with($id, 'cleverage_archive_process.')
+        ));
     }
 
-    public function testConfigurationKeysAreDeprecated(): void
+    public function testConfigurationKeysAreRejected(): void
     {
-        $deprecations = $this->collectDeprecations(static function (): void {
-            (new CleverAgeArchiveProcessExtension())->load([[], ['foo' => true], ['bar' => 1, 'foo' => false]], new ContainerBuilder());
-        });
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Unrecognized option "foo" under "cleverage_archive_process"');
 
-        self::assertSame(['Since cleverage/archive-process-bundle 2.3: Configuring "cleverage_archive_process" is deprecated, the bundle has no configuration: the keys "foo", "bar" are ignored. They will be rejected in 3.0.'], $deprecations);
+        (new CleverAgeArchiveProcessExtension())->load([[], ['foo' => true]], new ContainerBuilder());
     }
 
-    public function testNoDeprecationWithoutConfigurationKey(): void
+    public function testEmptyConfigurationIsAccepted(): void
     {
-        $deprecations = $this->collectDeprecations(static function (): void {
-            (new CleverAgeArchiveProcessExtension())->load([[], []], new ContainerBuilder());
-        });
+        $container = new ContainerBuilder();
+        (new CleverAgeArchiveProcessExtension())->load([[], []], $container);
 
-        self::assertSame([], $deprecations);
+        self::assertTrue($container->hasDefinition(ZipTask::class));
     }
 
     public function testConfigurationHasNoOption(): void
@@ -149,27 +137,5 @@ class CleverAgeArchiveProcessExtensionTest extends TestCase
 
         self::assertInstanceOf(Configuration::class, $configuration);
         self::assertSame('cleverage_archive_process', $configuration->getConfigTreeBuilder()->buildTree()->getName());
-    }
-
-    /**
-     * @param callable(): void $callback
-     *
-     * @return list<string>
-     */
-    private function collectDeprecations(callable $callback): array
-    {
-        $deprecations = [];
-        set_error_handler(static function (int $errno, string $errstr) use (&$deprecations): bool {
-            $deprecations[] = $errstr;
-
-            return true;
-        }, \E_USER_DEPRECATED);
-        try {
-            $callback();
-        } finally {
-            restore_error_handler();
-        }
-
-        return $deprecations;
     }
 }

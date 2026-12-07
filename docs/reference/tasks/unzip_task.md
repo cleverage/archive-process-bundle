@@ -14,9 +14,9 @@ Accepted inputs
 ---------------
 
 `array` or `null`: the input array is merged with the task options, input values taking precedence over the
-configured ones. It may only contain option keys (`file_path`, `destination`, `max_files`, `max_size`; any other key throws an
-`UndefinedOptionsException`). `max_files` and `max_size` in the input are deprecated since 2.5 and will be ignored in
-3.0: set the limits in the task options, an input coming from the processed data must not disable them. A `null` input is handled as an empty array, so the options come from the task
+configured ones. It may only contain option keys (`file_path`, `destination`; any other key throws an `UndefinedOptionsException`).
+`max_files` and `max_size` in the input are ignored: the limits are only set by the task options, an input coming from
+the processed data must not disable them (a limit set only in the input is dropped). A `null` input is handled as an empty array, so the options come from the task
 configuration only.
 
 Any other input type (e.g. a `string` file path) is not supported and throws an `UnexpectedValueException`: convert it into an array first, for instance with a
