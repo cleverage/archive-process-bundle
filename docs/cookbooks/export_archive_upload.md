@@ -25,7 +25,7 @@ flysystem:
 ```
 
 ```yaml
-clever_age_process:
+cleverage_process:
     configurations:
         app.export_archive_upload:
             description: 'Export the books, zip the file and upload it to the partner SFTP'

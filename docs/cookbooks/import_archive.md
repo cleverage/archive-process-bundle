@@ -6,7 +6,7 @@ This recipe describes how to import data delivered as a zip archive: the archive
 then every CSV file it contains is read line by line.
 
 ```yaml
-clever_age_process:
+cleverage_process:
     configurations:
         app.import_archive:
             description: 'Import the CSV files of a zip archive'
