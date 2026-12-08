@@ -14,7 +14,7 @@ Accepted inputs
 ---------------
 
 `array` or `null`: the input array is merged with the task options, input values taking precedence over the
-configured ones. It may only contain the `filename`, `files` and/or `files_base_path` keys (any other key throws an
+configured ones. It may only contain the `file_path`, `files` and/or `base_path` keys (any other key throws an
 `UndefinedOptionsException`). A `null` input is handled as an empty array, so the options come from the task
 configuration only.
 
@@ -26,19 +26,25 @@ transformer (`wrapper_key: files`).
 Possible outputs
 ----------------
 
-`string`: the `filename` of the created archive.
+`string`: the `file_path` of the created archive.
 
 Options
 -------
 
-| Code              | Type              | Required | Default | Description                                                                                                  |
-|-------------------|-------------------|:--------:|---------|--------------------------------------------------------------------------------------------------------------|
-| `filename`        | `string`          |  **X**   |         | Path of the zip archive to create. An existing archive is overwritten                                        |
-| `files`           | `string\|array`   |  **X**   |         | Path of the file, or list of paths of the files, to add to the archive. Paths are relative to `files_base_path`, or absolute and starting with `files_base_path` (any path when `files_base_path` is empty) |
-| `files_base_path` | `string`          |          | `''`    | Base directory of the files to add. It is removed from the file paths to build the names of the archive entries |
+| Code        | Type               | Required | Default | Description                                                                                                                                                                               |
+|-------------|--------------------|:--------:|---------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `file_path` | `string`           |  **X**   |         | Path of the zip archive to create. An existing archive is overwritten                                                                                                                     |
+| `files`     | `string\|string[]` |  **X**   |         | Path of the file, or list of paths of the files, to add to the archive. Paths are relative to `base_path`, or absolute and starting with `base_path` (any path when `base_path` is empty) |
+| `base_path` | `string`           |          | `''`    | Base directory of the files to add. It is removed from the file paths to build the names of the archive entries                                                                           |
 
 Options can be provided either in the task configuration or in the input.
-They are validated when the task is executed, not at process initialization.
+The configured options are validated at process initialization: an undefined option or a wrong value makes the
+process fail before any task is executed, whatever the `error_strategy`, even if the task never receives an item.
+The options merged with the input are resolved on every execution: a required option that is not configured, and the
+keys of the input (undefined, former or of a wrong type), are only checked when an item reaches the task, which is
+skipped with `error_strategy: skip`. In a sub-process run by `process_executor`, the initialization error is thrown
+on the execution of the sub-process, for each item of the parent process (skipped with `error_strategy: skip` on the
+`process_executor` task).
 
 Examples
 --------
@@ -50,11 +56,11 @@ Examples
 zip:
   task: archive_zip
   options:
-    filename: '%kernel.project_dir%/var/data/zip_archive.zip'
+    file_path: '%kernel.project_dir%/var/data/zip_archive.zip'
     files:
-      - '%kernel.project_dir%/var/data/sample.txt' # Absolute path, starting with files_base_path
-      - 'exports/books.csv'                         # Path relative to files_base_path
-    files_base_path: '%kernel.project_dir%/var/data'
+      - '%kernel.project_dir%/var/data/sample.txt' # Absolute path, starting with base_path
+      - 'exports/books.csv'                         # Path relative to base_path
+    base_path: '%kernel.project_dir%/var/data'
   outputs: [next_task]
 ```
 
@@ -79,24 +85,24 @@ to_zip_input:
 zip:
   task: archive_zip
   options:
-    filename: '%kernel.project_dir%/var/exports/books.zip'
-    files_base_path: '%kernel.project_dir%/var/exports'
+    file_path: '%kernel.project_dir%/var/exports/books.zip'
+    base_path: '%kernel.project_dir%/var/exports'
 ```
 
 Notes
 -----
 
 * Underlying class is [ZipArchive](https://www.php.net/manual/en/class.ziparchive.php). The files are checked first
-  (see below), then the archive is written to a temporary file next to `filename` (`.<filename>.<random>.tmp`), renamed
-  to `filename` once complete: on a failure, an existing archive is left unchanged and the temporary file is removed.
+  (see below), then the archive is written to a temporary file next to `file_path` (`.<file name>.<random>.tmp`), renamed
+  to `file_path` once complete: on a failure, an existing archive is left unchanged and the temporary file is removed.
   The permissions of a replaced archive are kept. A `RuntimeException` is thrown if the archive cannot be opened (with
-  the `ZipArchive` error code; `filename` is a directory), or written once all files are added (e.g. when the parent
-  directory of `filename` does not exist, the directory is not created).
-* Without any file, no archive is written, and an existing archive at `filename` is removed.
-* For each file, the entry name is the file path with the leading `files_base_path` removed (only when the path starts
+  the `ZipArchive` error code; `file_path` is a directory), or written once all files are added (e.g. when the parent
+  directory of `file_path` does not exist, the directory is not created).
+* Without any file, no archive is written, and an existing archive at `file_path` is removed.
+* For each file, the entry name is the file path with the leading `base_path` removed (only when the path starts
   with it, followed by a directory separator) and leading directory separators trimmed; the file actually read is
-  `files_base_path` + directory separator + entry name. Hence all files must be located under `files_base_path`.
-* With the default empty `files_base_path`, the file is read at the given path (absolute, or relative to the current
+  `base_path` + directory separator + entry name. Hence all files must be located under `base_path`.
+* With the default empty `base_path`, the file is read at the given path (absolute, or relative to the current
   directory), and the entries keep this path (without the leading `/`) inside the archive.
 * Each file must exist, be readable and be a file (directories are not browsed), otherwise an
   `UnexpectedValueException` is thrown, before the archive is opened.

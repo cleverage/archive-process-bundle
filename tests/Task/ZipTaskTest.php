@@ -47,9 +47,9 @@ class ZipTaskTest extends TestCase
     public function testZipFiles(): void
     {
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive.zip',
+            'file_path' => $this->dir.'/archive.zip',
             'files' => [$this->dir.'/file1.txt', 'file2.txt'],
-            'files_base_path' => $this->dir,
+            'base_path' => $this->dir,
         ]);
 
         self::assertSame($this->dir.'/archive.zip', $this->execute($task, $state, null));
@@ -58,10 +58,10 @@ class ZipTaskTest extends TestCase
 
     public function testEachInputIsUsed(): void
     {
-        [$task, $state] = $this->createTask(['files_base_path' => $this->dir]);
+        [$task, $state] = $this->createTask(['base_path' => $this->dir]);
 
-        $output1 = $this->execute($task, $state, ['filename' => $this->dir.'/archive1.zip', 'files' => 'file1.txt']);
-        $output2 = $this->execute($task, $state, ['filename' => $this->dir.'/archive2.zip', 'files' => 'file2.txt']);
+        $output1 = $this->execute($task, $state, ['file_path' => $this->dir.'/archive1.zip', 'files' => 'file1.txt']);
+        $output2 = $this->execute($task, $state, ['file_path' => $this->dir.'/archive2.zip', 'files' => 'file2.txt']);
 
         self::assertSame($this->dir.'/archive1.zip', $output1);
         self::assertSame($this->dir.'/archive2.zip', $output2);
@@ -74,9 +74,9 @@ class ZipTaskTest extends TestCase
         mkdir($this->dir.'/sub'.$this->dir, 0o777, true);
         file_put_contents($this->dir.'/sub'.$this->dir.'/file3.txt', 'file 3');
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive.zip',
+            'file_path' => $this->dir.'/archive.zip',
             'files' => $this->dir.'/sub'.$this->dir.'/file3.txt',
-            'files_base_path' => $this->dir.'/',
+            'base_path' => $this->dir.'/',
         ]);
 
         $this->execute($task, $state, null);
@@ -90,7 +90,7 @@ class ZipTaskTest extends TestCase
         chdir($this->dir);
         try {
             [$task, $state] = $this->createTask([
-                'filename' => $this->dir.'/archive.zip',
+                'file_path' => $this->dir.'/archive.zip',
                 'files' => ['file1.txt', $this->dir.'/file2.txt'],
             ]);
 
@@ -105,9 +105,9 @@ class ZipTaskTest extends TestCase
     public function testWriteFailure(): void
     {
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/missing_directory/archive.zip',
+            'file_path' => $this->dir.'/missing_directory/archive.zip',
             'files' => 'file1.txt',
-            'files_base_path' => $this->dir,
+            'base_path' => $this->dir,
         ]);
 
         try {
@@ -134,9 +134,9 @@ class ZipTaskTest extends TestCase
     public function testSingleFileAsString(): void
     {
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive.zip',
+            'file_path' => $this->dir.'/archive.zip',
             'files' => 'file1.txt',
-            'files_base_path' => $this->dir,
+            'base_path' => $this->dir,
         ]);
 
         $this->execute($task, $state, null);
@@ -147,14 +147,22 @@ class ZipTaskTest extends TestCase
     public function testInputOverridesConfiguredOptions(): void
     {
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/configured.zip',
+            'file_path' => $this->dir.'/configured.zip',
             'files' => 'file1.txt',
-            'files_base_path' => $this->dir,
+            'base_path' => $this->dir,
         ]);
 
-        self::assertSame($this->dir.'/input.zip', $this->execute($task, $state, ['filename' => $this->dir.'/input.zip']));
+        self::assertSame($this->dir.'/input.zip', $this->execute($task, $state, ['file_path' => $this->dir.'/input.zip']));
         self::assertSame(['file1.txt'], $this->getEntries($this->dir.'/input.zip'));
         self::assertFileDoesNotExist($this->dir.'/configured.zip');
+    }
+
+    public function testBasePathFromInput(): void
+    {
+        [$task, $state] = $this->createTask(['file_path' => $this->dir.'/archive.zip']);
+
+        $this->execute($task, $state, ['files' => $this->dir.'/file1.txt', 'base_path' => $this->dir]);
+        self::assertSame(['file1.txt'], $this->getEntries($this->dir.'/archive.zip'));
     }
 
     public function testExistingArchiveIsOverwritten(): void
@@ -164,9 +172,9 @@ class ZipTaskTest extends TestCase
         $zip->addFromString('old.txt', 'old');
         $zip->close();
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive.zip',
+            'file_path' => $this->dir.'/archive.zip',
             'files' => 'file1.txt',
-            'files_base_path' => $this->dir,
+            'base_path' => $this->dir,
         ]);
 
         $this->execute($task, $state, null);
@@ -182,9 +190,9 @@ class ZipTaskTest extends TestCase
     {
         $this->createExistingArchive();
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive.zip',
+            'file_path' => $this->dir.'/archive.zip',
             'files' => ['file1.txt', 'missing.txt'],
-            'files_base_path' => $this->dir,
+            'base_path' => $this->dir,
         ]);
 
         try {
@@ -200,32 +208,21 @@ class ZipTaskTest extends TestCase
     public function testExistingArchiveIsKeptWhenAFileCannotBeAdded(): void
     {
         $this->createExistingArchive();
+        // A file of a stream wrapper passes the checks but cannot be added: ZipArchive only reads local files
+        stream_wrapper_register('cleverage-archive-test', StatOnlyStreamWrapper::class);
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive.zip',
-            'files' => 'file1.txt',
-            'files_base_path' => $this->dir,
+            'file_path' => $this->dir.'/archive.zip',
+            'files' => 'cleverage-archive-test://file1.txt',
+            'base_path' => '',
         ]);
-        // The file is removed once checked: it cannot be added
-        // @phpstan-ignore class.extendsFinalByPhpDoc (the only way to remove the file between its check and its addition)
-        $task = new class($this->dir.'/file1.txt') extends ZipTask {
-            public function __construct(private readonly string $file)
-            {
-            }
-
-            protected function getFiles(array $options): array
-            {
-                $files = parent::getFiles($options);
-                unlink($this->file);
-
-                return $files;
-            }
-        };
 
         try {
             $this->execute($task, $state, null);
             self::fail('A \RuntimeException should have been thrown');
         } catch (\RuntimeException $e) {
-            self::assertSame("Unable to add file {$this->dir}/file1.txt to zip", $e->getMessage());
+            self::assertSame('Unable to add file cleverage-archive-test://file1.txt to zip', $e->getMessage());
+        } finally {
+            stream_wrapper_unregister('cleverage-archive-test');
         }
 
         self::assertSame(['old.txt'], $this->getEntries($this->dir.'/archive.zip'));
@@ -237,9 +234,9 @@ class ZipTaskTest extends TestCase
         $this->createExistingArchive();
         chmod($this->dir.'/archive.zip', 0o640);
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive.zip',
+            'file_path' => $this->dir.'/archive.zip',
             'files' => 'file1.txt',
-            'files_base_path' => $this->dir,
+            'base_path' => $this->dir,
         ]);
 
         $this->execute($task, $state, null);
@@ -256,9 +253,9 @@ class ZipTaskTest extends TestCase
     {
         $this->createExistingArchive();
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive.zip',
+            'file_path' => $this->dir.'/archive.zip',
             'files' => [],
-            'files_base_path' => $this->dir,
+            'base_path' => $this->dir,
         ]);
 
         self::assertSame($this->dir.'/archive.zip', $this->execute($task, $state, null));
@@ -268,9 +265,9 @@ class ZipTaskTest extends TestCase
     public function testMissingFile(): void
     {
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive.zip',
+            'file_path' => $this->dir.'/archive.zip',
             'files' => 'missing.txt',
-            'files_base_path' => $this->dir,
+            'base_path' => $this->dir,
         ]);
 
         try {
@@ -289,9 +286,9 @@ class ZipTaskTest extends TestCase
             self::markTestSkipped('Files are always readable by root');
         }
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive.zip',
+            'file_path' => $this->dir.'/archive.zip',
             'files' => 'file1.txt',
-            'files_base_path' => $this->dir,
+            'base_path' => $this->dir,
         ]);
 
         try {
@@ -306,9 +303,9 @@ class ZipTaskTest extends TestCase
     {
         mkdir($this->dir.'/sub');
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive.zip',
+            'file_path' => $this->dir.'/archive.zip',
             'files' => 'sub',
-            'files_base_path' => $this->dir,
+            'base_path' => $this->dir,
         ]);
 
         $this->expectException(\RuntimeException::class);
@@ -319,9 +316,9 @@ class ZipTaskTest extends TestCase
     {
         mkdir($this->dir.'/archive.zip');
         [$task, $state] = $this->createTask([
-            'filename' => $this->dir.'/archive.zip',
+            'file_path' => $this->dir.'/archive.zip',
             'files' => 'file1.txt',
-            'files_base_path' => $this->dir,
+            'base_path' => $this->dir,
         ]);
 
         try {
@@ -334,7 +331,7 @@ class ZipTaskTest extends TestCase
 
     public function testOptionsAreValidatedOnExecution(): void
     {
-        // No exception at initialization: the options may come from the input
+        // No exception at initialization: the required options may come from the input
         [$task, $state] = $this->createTask([]);
 
         $this->expectException(MissingOptionsException::class);
@@ -343,15 +340,91 @@ class ZipTaskTest extends TestCase
 
     public function testUndefinedOptionInInput(): void
     {
-        [$task, $state] = $this->createTask(['filename' => $this->dir.'/archive.zip', 'files' => 'file1.txt']);
+        [$task, $state] = $this->createTask(['file_path' => $this->dir.'/archive.zip', 'files' => 'file1.txt']);
 
         $this->expectException(UndefinedOptionsException::class);
         $this->execute($task, $state, ['unknown' => 'value']);
     }
 
+    /**
+     * The former names of the options (before v3.0) are rejected in the options, at initialization.
+     *
+     * @param array<string, mixed> $options
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([['filename' => 'archive.zip', 'files' => 'file1.txt'], 'filename'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['file_path' => 'archive.zip', 'files' => 'file1.txt', 'files_base_path' => ''], 'files_base_path'])]
+    public function testFormerOptionNamesAreRejectedAtInitialization(array $options, string $formerName): void
+    {
+        $this->expectException(UndefinedOptionsException::class);
+        $this->expectExceptionMessage("The option \"{$formerName}\" does not exist.");
+        $this->createTask($options);
+    }
+
+    /**
+     * The former names of the options (before v3.0) are rejected in the input, on execution.
+     *
+     * @param array<string, mixed> $options
+     * @param array<string, mixed> $input
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([['files' => 'file1.txt'], ['filename' => 'archive.zip'], 'filename'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['file_path' => 'archive.zip'], ['files' => 'file1.txt', 'files_base_path' => ''], 'files_base_path'])]
+    public function testFormerOptionNamesInInputAreRejected(array $options, array $input, string $formerName): void
+    {
+        [$task, $state] = $this->createTask($options);
+
+        $this->expectException(UndefinedOptionsException::class);
+        $this->expectExceptionMessage("The option \"{$formerName}\" does not exist.");
+        $this->execute($task, $state, $input);
+    }
+
+    /**
+     * The configured options are validated at initialization, even the ones that the input may override.
+     *
+     * @param array<string, mixed>     $options
+     * @param class-string<\Throwable> $exception
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([['file_path' => 'archive.zip', 'files' => 'file1.txt', 'unknown' => 1], UndefinedOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['unknown' => 1], UndefinedOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['file_path' => 12], InvalidOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['file_path' => null], InvalidOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['files' => 12], InvalidOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['files' => [12]], InvalidOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['files' => [null]], InvalidOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['base_path' => null], InvalidOptionsException::class])]
+    public function testConfiguredOptionsAreValidatedAtInitialization(array $options, string $exception): void
+    {
+        $this->expectException($exception);
+        $this->createTask($options);
+    }
+
+    public function testContextualizedOptionsAreValidatedAtInitialization(): void
+    {
+        $this->expectException(InvalidOptionsException::class);
+        $this->createTask(['file_path' => '{{ path }}', 'files' => 'file1.txt'], ['path' => ['not', 'a', 'string']]);
+    }
+
+    /**
+     * The required options that the input may provide are not required at initialization.
+     */
+    public function testFilePathProvidedByTheInput(): void
+    {
+        [$task, $state] = $this->createTask(['files' => 'file1.txt', 'base_path' => $this->dir]);
+
+        self::assertSame($this->dir.'/archive.zip', $this->execute($task, $state, ['file_path' => $this->dir.'/archive.zip']));
+        self::assertSame(['file1.txt'], $this->getEntries($this->dir.'/archive.zip'));
+    }
+
+    public function testFilesProvidedByTheInput(): void
+    {
+        [$task, $state] = $this->createTask(['file_path' => $this->dir.'/archive.zip', 'base_path' => $this->dir]);
+
+        self::assertSame($this->dir.'/archive.zip', $this->execute($task, $state, ['files' => 'file1.txt']));
+        self::assertSame(['file1.txt'], $this->getEntries($this->dir.'/archive.zip'));
+    }
+
     public function testInvalidOptionType(): void
     {
-        [$task, $state] = $this->createTask(['filename' => $this->dir.'/archive.zip']);
+        [$task, $state] = $this->createTask(['file_path' => $this->dir.'/archive.zip']);
 
         $this->expectException(InvalidOptionsException::class);
         $this->execute($task, $state, ['files' => 12]);
@@ -367,15 +440,16 @@ class ZipTaskTest extends TestCase
 
     /**
      * @param array<string, mixed> $options
+     * @param array<string, mixed> $context
      *
      * @return array{ZipTask, ProcessState}
      */
-    private function createTask(array $options): array
+    private function createTask(array $options, array $context = []): array
     {
         $processConfiguration = new ProcessConfiguration('test', []);
         $state = new ProcessState($processConfiguration, new ProcessHistory($processConfiguration));
         $state->setContextualOptionResolver(new ContextualOptionResolver());
-        $state->setContext([]);
+        $state->setContext($context);
         $state->setTaskConfiguration(new TaskConfiguration('zip', ZipTask::class, $options));
 
         $task = new ZipTask();

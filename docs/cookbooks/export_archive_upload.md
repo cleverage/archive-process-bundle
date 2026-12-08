@@ -25,7 +25,7 @@ flysystem:
 ```
 
 ```yaml
-clever_age_process:
+cleverage_process:
     configurations:
         app.export_archive_upload:
             description: 'Export the books, zip the file and upload it to the partner SFTP'
@@ -56,8 +56,8 @@ clever_age_process:
                 zip:
                     task: archive_zip
                     options:
-                        filename: '%kernel.project_dir%/var/storage/local/books.zip' # Inside the local.storage root
-                        files_base_path: '%kernel.project_dir%/var/exports' # The archive entry is 'books_20260930.csv'
+                        file_path: '%kernel.project_dir%/var/storage/local/books.zip' # Inside the local.storage root
+                        base_path: '%kernel.project_dir%/var/exports' # The archive entry is 'books_20260930.csv'
                     outputs: [to_storage_path]
 
                 to_storage_path:
@@ -95,7 +95,7 @@ How it works:
   [wrapper](https://github.com/cleverage/process-bundle/blob/main/docs/reference/transformers/wrapper_transformer.md)
   transformer.
 - The [ZipTask](../reference/tasks/zip_task.md) merges this input with its options and creates the archive. As
-  `files_base_path` is removed from the file path, the CSV file is stored at the root of the archive. The task outputs
+  `base_path` is removed from the file path, the CSV file is stored at the root of the archive. The task outputs
   the absolute path of the archive.
 - The [callback](https://github.com/cleverage/process-bundle/blob/main/docs/reference/transformers/callback_transformer.md)
   transformer turns this absolute path into a path relative to the `local.storage` root, as expected by the
