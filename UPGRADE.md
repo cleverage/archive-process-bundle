@@ -141,3 +141,11 @@ deprecated: they will be private in 3.0.
 
 The bundle throws exceptions implementing `ProcessExceptionInterface` of the process bundle, extending the SPL
 exceptions thrown before: existing `catch` blocks keep working.
+
+## v2.0
+
+### PHP, Symfony and ProcessBundle versions
+
+PHP 8.1 and Symfony 7.3 are no longer supported: upgrade to PHP 8.2 or later, to Symfony 6.4, 7.4 or 8.x and to
+`cleverage/process-bundle` 5 (see its `UPGRADE.md`) before installing v2.0 (Composer keeps the bundle on v1
+otherwise). There is no other change for the applications.
