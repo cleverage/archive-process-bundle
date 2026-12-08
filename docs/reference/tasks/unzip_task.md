@@ -32,15 +32,21 @@ Possible outputs
 Options
 -------
 
-| Code          | Type     | Required | Default | Description                                                                                                                                                                                         |
-|---------------|----------|:--------:|---------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `file_path`   | `string` |  **X**   |         | Path of the zip archive to extract. It must exist and be readable (`UnexpectedValueException`)                                                                                                      |
-| `destination` | `string` |  **X**   |         | Directory where the archive content is extracted                                                                                                                                                    |
-| `max_files`   | `?int`   |          | `null`  | Maximum number of entries of the archive (`null`: no limit)                                                                                                                                         |
-| `max_size`    | `?int`   |          | `null`  | Maximum total uncompressed size of the entries, in bytes (`null`: no limit). Every entry is decompressed once more to count its bytes, which makes the extraction about 77 % slower (see the notes) |
+| Code          | Type     | Required | Default | Description                                                                                                                                                                                                                       |
+|---------------|----------|:--------:|---------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `file_path`   | `string` |  **X**   |         | Path of the zip archive to extract. It must exist and be readable (`UnexpectedValueException`)                                                                                                                                    |
+| `destination` | `string` |  **X**   |         | Directory where the archive content is extracted                                                                                                                                                                                  |
+| `max_files`   | `?int`   |          | `null`  | Maximum number of entries of the archive (`null`: no limit, a negative value is rejected)                                                                                                                                         |
+| `max_size`    | `?int`   |          | `null`  | Maximum total uncompressed size of the entries, in bytes (`null`: no limit, a negative value is rejected). Every entry is decompressed once more to count its bytes, which makes the extraction about 77 % slower (see the notes) |
 
 `file_path` and `destination` are required, but they can be provided either in the task configuration or in the input.
-They are validated when the task is executed, not at process initialization.
+The configured options are validated at process initialization: an undefined option or a wrong value makes the
+process fail before any task is executed, whatever the `error_strategy`, even if the task never receives an item.
+The options merged with the input are resolved on every execution: a required option that is not configured, and the
+keys of the input (undefined, former or of a wrong type), are only checked when an item reaches the task, which is
+skipped with `error_strategy: skip`. In a sub-process run by `process_executor`, the initialization error is thrown
+on the execution of the sub-process, for each item of the parent process (skipped with `error_strategy: skip` on the
+`process_executor` task).
 
 Examples
 --------

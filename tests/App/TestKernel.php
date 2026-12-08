@@ -15,8 +15,10 @@ namespace CleverAge\ArchiveProcessBundle\Tests\App;
 
 use CleverAge\ArchiveProcessBundle\CleverAgeArchiveProcessBundle;
 use CleverAge\ProcessBundle\CleverAgeProcessBundle;
+use CleverAge\ProcessBundle\Manager\ProcessManagerInterface;
 use CleverAge\ProcessBundle\Registry\ProcessConfigurationRegistry;
 use CleverAge\ProcessBundle\Registry\TaskRegistry;
+use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -80,11 +82,44 @@ final class TestKernel extends Kernel
                         ],
                     ],
                 ],
+                // A former option name, with the input providing the other options
+                'test.former_option_name' => [
+                    'tasks' => [
+                        'entry' => [
+                            'task' => 'constant_output',
+                            'options' => ['output' => ['files' => []]],
+                            'outputs' => ['zip'],
+                        ],
+                        'zip' => [
+                            'task' => 'archive_zip',
+                            'options' => ['filename' => 'archive.zip'],
+                            'error_strategy' => 'skip',
+                        ],
+                    ],
+                ],
+                // An undefined option in a task of an error branch, never reached
+                'test.unreached_task' => [
+                    'tasks' => [
+                        'entry' => [
+                            'task' => 'constant_output',
+                            'options' => ['output' => null],
+                            'error_outputs' => ['unzip'],
+                        ],
+                        'unzip' => [
+                            'task' => 'archive_unzip',
+                            'options' => ['destination' => '/tmp', 'unknown' => 'value'],
+                            'error_strategy' => 'skip',
+                        ],
+                    ],
+                ],
             ],
         ]);
         $services = $container->services();
         $services->alias('test.task_registry', TaskRegistry::class)->public();
         $services->alias('test.process_configuration_registry', ProcessConfigurationRegistry::class)->public();
+        $services->alias('test.process_manager', ProcessManagerInterface::class)->public();
+        // The failures of the processes are expected by the tests: not written to the output
+        $services->set('logger', NullLogger::class);
     }
 
     private function getRunDir(): string

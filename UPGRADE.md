@@ -21,9 +21,10 @@ without deprecation in 2.x:
 
 The options of these tasks are also read from the keys of their input array: rename the keys built by the process too
 (`wrapper_key: filename` of a `wrapper` transformer, `mapping` targets, `constant_output` or
-`constant_iterable_output` values). A former name throws, when the first item reaches the task,
-`The option "filename" does not exist. Defined options are: …`; with `error_strategy: skip`, the items are skipped and
-no archive is written. Find them in the processes:
+`constant_iterable_output` values). A former name throws
+`The option "filename" does not exist. Defined options are: …`: in the task options, at process initialization (the
+process fails before running, see below); in the input, when the first item reaches the task, and with
+`error_strategy: skip` the items are skipped and no archive is written. Find them in the processes:
 
 ```bash
 grep -rnE '\b(filename|files_base_path)\b' config/
@@ -31,6 +32,19 @@ grep -rnE '\b(filename|files_base_path)\b' config/
 
 and check the occurrences used by the archive tasks only: `filename` may also be the name of a task or an option of
 another bundle. A class extending `ZipTask` or `UnzipTask` reads `$options['file_path']` and `$options['base_path']`.
+
+### Options validated at initialization
+
+The configured options of `archive_zip` and `archive_unzip` are validated at process initialization, as in the core
+tasks: an undefined or former option name, or a wrong value (e.g. `file_path: ~` overridden by the input, or a
+negative `max_files` or `max_size` of `archive_unzip`), makes the process fail before any task is executed
+(`ProcessFailedException`), whatever the `error_strategy`, even if the task never receives an item (empty source,
+error branch). It failed when the first item reached the task (a negative limit was accepted and every extraction
+failed), and the items were skipped with `error_strategy: skip`.
+Remove the options that are not defined, and give the options a valid value or provide them through the input only.
+The keys of the input (undefined or former option name, wrong type) are still checked when an item reaches the task,
+and the item is skipped with `error_strategy: skip`. A sub-process run by `process_executor` still fails on its
+execution, for each item of the parent process (skipped with `error_strategy: skip` on the `process_executor` task).
 
 ### Removal of the code deprecated in 2.x
 

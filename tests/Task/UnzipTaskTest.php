@@ -180,7 +180,7 @@ class UnzipTaskTest extends TestCase
 
     public function testOptionsAreValidatedOnExecution(): void
     {
-        // No exception at initialization: the options may come from the input
+        // No exception at initialization: the required options may come from the input
         [$task, $state] = $this->createTask([]);
 
         $this->expectException(MissingOptionsException::class);
@@ -199,15 +199,59 @@ class UnzipTaskTest extends TestCase
     }
 
     /**
-     * The former name of the option (before v3.0) is rejected, in the options and in the input.
+     * The former name of the option (before v3.0) is rejected in the options at initialization, and in the input on
+     * execution.
      */
-    public function testFormerFilenameOptionIsRejected(): void
+    public function testFormerFilenameOptionIsRejectedAtInitialization(): void
     {
-        [$task, $state] = $this->createTask(['filename' => $this->dir.'/archive1.zip', 'destination' => $this->dir.'/destination']);
-
         $this->expectException(UndefinedOptionsException::class);
         $this->expectExceptionMessage('The option "filename" does not exist.');
-        $this->execute($task, $state, ['destination' => $this->dir.'/destination']);
+        $this->createTask(['filename' => $this->dir.'/archive1.zip', 'destination' => $this->dir.'/destination']);
+    }
+
+    /**
+     * The configured options are validated at initialization, even the ones that the input may override.
+     *
+     * @param array<string, mixed>     $options
+     * @param class-string<\Throwable> $exception
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([['destination' => '/tmp', 'unknown' => 1], UndefinedOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['file_path' => 12], InvalidOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['file_path' => null], InvalidOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['destination' => ['not', 'a', 'string']], InvalidOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['max_files' => 'abc'], InvalidOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['max_size' => 1.5], InvalidOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['max_files' => -1], InvalidOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['max_size' => -1], InvalidOptionsException::class])]
+    public function testConfiguredOptionsAreValidatedAtInitialization(array $options, string $exception): void
+    {
+        $this->expectException($exception);
+        $this->createTask($options);
+    }
+
+    public function testContextualizedOptionsAreValidatedAtInitialization(): void
+    {
+        $this->expectException(InvalidOptionsException::class);
+        $this->createTask(['destination' => $this->dir.'/destination', 'max_files' => '{{ limit }}'], ['limit' => 'abc']);
+    }
+
+    /**
+     * The required options that the input may provide are not required at initialization.
+     */
+    public function testFilePathProvidedByTheInput(): void
+    {
+        [$task, $state] = $this->createTask(['destination' => $this->dir.'/destination', 'max_files' => 1, 'max_size' => 1000]);
+
+        self::assertSame($this->dir.'/destination', $this->execute($task, $state, ['file_path' => $this->dir.'/archive1.zip']));
+        self::assertFileExists($this->dir.'/destination/file1.txt');
+    }
+
+    public function testDestinationProvidedByTheInput(): void
+    {
+        [$task, $state] = $this->createTask(['file_path' => $this->dir.'/archive1.zip']);
+
+        self::assertSame($this->dir.'/destination', $this->execute($task, $state, ['destination' => $this->dir.'/destination']));
+        self::assertFileExists($this->dir.'/destination/file1.txt');
     }
 
     public function testFormerFilenameKeyInInputIsRejected(): void
@@ -229,15 +273,16 @@ class UnzipTaskTest extends TestCase
 
     /**
      * @param array<string, mixed> $options
+     * @param array<string, mixed> $context
      *
      * @return array{UnzipTask, ProcessState}
      */
-    private function createTask(array $options): array
+    private function createTask(array $options, array $context = []): array
     {
         $processConfiguration = new ProcessConfiguration('test', []);
         $state = new ProcessState($processConfiguration, new ProcessHistory($processConfiguration));
         $state->setContextualOptionResolver(new ContextualOptionResolver());
-        $state->setContext([]);
+        $state->setContext($context);
         $state->setTaskConfiguration(new TaskConfiguration('unzip', UnzipTask::class, $options));
 
         $task = new UnzipTask();

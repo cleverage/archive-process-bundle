@@ -148,14 +148,24 @@ final class UnzipTask extends AbstractConfigurableTask
         ]);
         $resolver->setAllowedTypes('max_files', ['null', 'int']);
         $resolver->setAllowedTypes('max_size', ['null', 'int']);
+        $resolver->setAllowedValues('max_files', static fn (?int $value): bool => null === $value || $value >= 0);
+        $resolver->setAllowedValues('max_size', static fn (?int $value): bool => null === $value || $value >= 0);
     }
 
     /**
-     * The options depend on the input: they are resolved on every execution, not on initialization.
+     * Validates the configured options, so that an undefined option or a wrong value makes the process fail before it
+     * runs. The required options that the input may provide (file_path, destination) are checked on execution when they
+     * are not configured: the options merged with the input are resolved on every execution.
      */
     #[\Override]
     public function initialize(ProcessState $state): void
     {
+        $options = $state->getContextualizedOptions();
+        $resolver = new OptionsResolver();
+        $this->configureOptions($resolver);
+        $resolver->remove(array_keys(array_diff_key(array_flip(['file_path', 'destination']), $options)));
+        // Not stored: the options depend on the input
+        $resolver->resolve($options);
     }
 
     /**

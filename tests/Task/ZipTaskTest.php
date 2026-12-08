@@ -331,7 +331,7 @@ class ZipTaskTest extends TestCase
 
     public function testOptionsAreValidatedOnExecution(): void
     {
-        // No exception at initialization: the options may come from the input
+        // No exception at initialization: the required options may come from the input
         [$task, $state] = $this->createTask([]);
 
         $this->expectException(MissingOptionsException::class);
@@ -347,22 +347,79 @@ class ZipTaskTest extends TestCase
     }
 
     /**
-     * The former names of the options (before v3.0) are rejected, in the options and in the input.
+     * The former names of the options (before v3.0) are rejected in the options, at initialization.
      *
-     * @param array<string, mixed>      $options
-     * @param array<string, mixed>|null $input
+     * @param array<string, mixed> $options
      */
-    #[\PHPUnit\Framework\Attributes\TestWith([['filename' => 'archive.zip', 'files' => 'file1.txt'], null, 'filename'])]
-    #[\PHPUnit\Framework\Attributes\TestWith([['file_path' => 'archive.zip', 'files' => 'file1.txt', 'files_base_path' => ''], null, 'files_base_path'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['filename' => 'archive.zip', 'files' => 'file1.txt'], 'filename'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['file_path' => 'archive.zip', 'files' => 'file1.txt', 'files_base_path' => ''], 'files_base_path'])]
+    public function testFormerOptionNamesAreRejectedAtInitialization(array $options, string $formerName): void
+    {
+        $this->expectException(UndefinedOptionsException::class);
+        $this->expectExceptionMessage("The option \"{$formerName}\" does not exist.");
+        $this->createTask($options);
+    }
+
+    /**
+     * The former names of the options (before v3.0) are rejected in the input, on execution.
+     *
+     * @param array<string, mixed> $options
+     * @param array<string, mixed> $input
+     */
     #[\PHPUnit\Framework\Attributes\TestWith([['files' => 'file1.txt'], ['filename' => 'archive.zip'], 'filename'])]
     #[\PHPUnit\Framework\Attributes\TestWith([['file_path' => 'archive.zip'], ['files' => 'file1.txt', 'files_base_path' => ''], 'files_base_path'])]
-    public function testFormerOptionNamesAreRejected(array $options, ?array $input, string $formerName): void
+    public function testFormerOptionNamesInInputAreRejected(array $options, array $input, string $formerName): void
     {
         [$task, $state] = $this->createTask($options);
 
         $this->expectException(UndefinedOptionsException::class);
         $this->expectExceptionMessage("The option \"{$formerName}\" does not exist.");
-        $this->execute($task, $state, $input ?? ['base_path' => $this->dir]);
+        $this->execute($task, $state, $input);
+    }
+
+    /**
+     * The configured options are validated at initialization, even the ones that the input may override.
+     *
+     * @param array<string, mixed>     $options
+     * @param class-string<\Throwable> $exception
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([['file_path' => 'archive.zip', 'files' => 'file1.txt', 'unknown' => 1], UndefinedOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['unknown' => 1], UndefinedOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['file_path' => 12], InvalidOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['file_path' => null], InvalidOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['files' => 12], InvalidOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['files' => [12]], InvalidOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['files' => [null]], InvalidOptionsException::class])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['base_path' => null], InvalidOptionsException::class])]
+    public function testConfiguredOptionsAreValidatedAtInitialization(array $options, string $exception): void
+    {
+        $this->expectException($exception);
+        $this->createTask($options);
+    }
+
+    public function testContextualizedOptionsAreValidatedAtInitialization(): void
+    {
+        $this->expectException(InvalidOptionsException::class);
+        $this->createTask(['file_path' => '{{ path }}', 'files' => 'file1.txt'], ['path' => ['not', 'a', 'string']]);
+    }
+
+    /**
+     * The required options that the input may provide are not required at initialization.
+     */
+    public function testFilePathProvidedByTheInput(): void
+    {
+        [$task, $state] = $this->createTask(['files' => 'file1.txt', 'base_path' => $this->dir]);
+
+        self::assertSame($this->dir.'/archive.zip', $this->execute($task, $state, ['file_path' => $this->dir.'/archive.zip']));
+        self::assertSame(['file1.txt'], $this->getEntries($this->dir.'/archive.zip'));
+    }
+
+    public function testFilesProvidedByTheInput(): void
+    {
+        [$task, $state] = $this->createTask(['file_path' => $this->dir.'/archive.zip', 'base_path' => $this->dir]);
+
+        self::assertSame($this->dir.'/archive.zip', $this->execute($task, $state, ['files' => 'file1.txt']));
+        self::assertSame(['file1.txt'], $this->getEntries($this->dir.'/archive.zip'));
     }
 
     public function testInvalidOptionType(): void
@@ -383,15 +440,16 @@ class ZipTaskTest extends TestCase
 
     /**
      * @param array<string, mixed> $options
+     * @param array<string, mixed> $context
      *
      * @return array{ZipTask, ProcessState}
      */
-    private function createTask(array $options): array
+    private function createTask(array $options, array $context = []): array
     {
         $processConfiguration = new ProcessConfiguration('test', []);
         $state = new ProcessState($processConfiguration, new ProcessHistory($processConfiguration));
         $state->setContextualOptionResolver(new ContextualOptionResolver());
-        $state->setContext([]);
+        $state->setContext($context);
         $state->setTaskConfiguration(new TaskConfiguration('zip', ZipTask::class, $options));
 
         $task = new ZipTask();

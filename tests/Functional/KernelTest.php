@@ -16,10 +16,13 @@ namespace CleverAge\ArchiveProcessBundle\Tests\Functional;
 use CleverAge\ArchiveProcessBundle\Task\UnzipTask;
 use CleverAge\ArchiveProcessBundle\Task\ZipTask;
 use CleverAge\ArchiveProcessBundle\Tests\App\TestKernel;
+use CleverAge\ProcessBundle\Exception\ProcessFailedException;
+use CleverAge\ProcessBundle\Manager\ProcessManagerInterface;
 use CleverAge\ProcessBundle\Registry\ProcessConfigurationRegistry;
 use CleverAge\ProcessBundle\Registry\TaskRegistry;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\OptionsResolver\Exception\UndefinedOptionsException;
 
 /**
  * The bundle in an application with process-bundle (see TestKernel): the container compiles, the services of the
@@ -46,6 +49,42 @@ class KernelTest extends KernelTestCase
         $processConfiguration = $processConfigurationRegistry->getProcessConfiguration('test.archive');
         self::assertInstanceOf(ZipTask::class, $taskRegistry->getTask($processConfiguration->getTaskConfiguration('zip')));
         self::assertInstanceOf(UnzipTask::class, $taskRegistry->getTask($processConfiguration->getTaskConfiguration('unzip')));
+    }
+
+    /**
+     * The configured options are validated at initialization: the process fails before running, whatever the
+     * error_strategy (the item would only be skipped on execution).
+     */
+    public function testFormerOptionNameFailsAtInitialization(): void
+    {
+        $processManager = self::getContainer()->get('test.process_manager');
+        self::assertInstanceOf(ProcessManagerInterface::class, $processManager);
+
+        try {
+            $processManager->execute('test.former_option_name');
+            self::fail('A ProcessFailedException should have been thrown');
+        } catch (ProcessFailedException $e) {
+            self::assertStringContainsString('has failed during process zip', $e->getMessage());
+            self::assertInstanceOf(UndefinedOptionsException::class, $e->getPrevious());
+            self::assertStringContainsString('The option "filename" does not exist.', $e->getPrevious()->getMessage());
+        }
+    }
+
+    /**
+     * Every task is initialized: a task that never receives an item fails too.
+     */
+    public function testUnreachedTaskFailsAtInitialization(): void
+    {
+        $processManager = self::getContainer()->get('test.process_manager');
+        self::assertInstanceOf(ProcessManagerInterface::class, $processManager);
+
+        try {
+            $processManager->execute('test.unreached_task');
+            self::fail('A ProcessFailedException should have been thrown');
+        } catch (ProcessFailedException $e) {
+            self::assertStringContainsString('has failed during process unzip', $e->getMessage());
+            self::assertInstanceOf(UndefinedOptionsException::class, $e->getPrevious());
+        }
     }
 
     protected static function getKernelClass(): string

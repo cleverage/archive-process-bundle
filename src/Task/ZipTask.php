@@ -143,7 +143,7 @@ final class ZipTask extends AbstractConfigurableTask
     {
         $resolver->setRequired(['file_path', 'files', 'base_path']);
         $resolver->setAllowedTypes('file_path', ['string']);
-        $resolver->setAllowedTypes('files', ['string', 'array']);
+        $resolver->setAllowedTypes('files', ['string', 'string[]']);
         $resolver->setAllowedTypes('base_path', ['string']);
         $resolver->setDefaults([
             'base_path' => '',
@@ -151,11 +151,19 @@ final class ZipTask extends AbstractConfigurableTask
     }
 
     /**
-     * The options depend on the input: they are resolved on every execution, not on initialization.
+     * Validates the configured options, so that an undefined option or a wrong value makes the process fail before it
+     * runs. The required options that the input may provide (file_path, files) are checked on execution when they
+     * are not configured: the options merged with the input are resolved on every execution.
      */
     #[\Override]
     public function initialize(ProcessState $state): void
     {
+        $options = $state->getContextualizedOptions();
+        $resolver = new OptionsResolver();
+        $this->configureOptions($resolver);
+        $resolver->remove(array_keys(array_diff_key(array_flip(['file_path', 'files']), $options)));
+        // Not stored: the options depend on the input
+        $resolver->resolve($options);
     }
 
     /**

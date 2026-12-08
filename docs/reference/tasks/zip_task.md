@@ -31,14 +31,20 @@ Possible outputs
 Options
 -------
 
-| Code        | Type            | Required | Default | Description                                                                                                                                                                               |
-|-------------|-----------------|:--------:|---------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `file_path` | `string`        |  **X**   |         | Path of the zip archive to create. An existing archive is overwritten                                                                                                                     |
-| `files`     | `string\|array` |  **X**   |         | Path of the file, or list of paths of the files, to add to the archive. Paths are relative to `base_path`, or absolute and starting with `base_path` (any path when `base_path` is empty) |
-| `base_path` | `string`        |          | `''`    | Base directory of the files to add. It is removed from the file paths to build the names of the archive entries                                                                           |
+| Code        | Type               | Required | Default | Description                                                                                                                                                                               |
+|-------------|--------------------|:--------:|---------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `file_path` | `string`           |  **X**   |         | Path of the zip archive to create. An existing archive is overwritten                                                                                                                     |
+| `files`     | `string\|string[]` |  **X**   |         | Path of the file, or list of paths of the files, to add to the archive. Paths are relative to `base_path`, or absolute and starting with `base_path` (any path when `base_path` is empty) |
+| `base_path` | `string`           |          | `''`    | Base directory of the files to add. It is removed from the file paths to build the names of the archive entries                                                                           |
 
 Options can be provided either in the task configuration or in the input.
-They are validated when the task is executed, not at process initialization.
+The configured options are validated at process initialization: an undefined option or a wrong value makes the
+process fail before any task is executed, whatever the `error_strategy`, even if the task never receives an item.
+The options merged with the input are resolved on every execution: a required option that is not configured, and the
+keys of the input (undefined, former or of a wrong type), are only checked when an item reaches the task, which is
+skipped with `error_strategy: skip`. In a sub-process run by `process_executor`, the initialization error is thrown
+on the execution of the sub-process, for each item of the parent process (skipped with `error_strategy: skip` on the
+`process_executor` task).
 
 Examples
 --------
